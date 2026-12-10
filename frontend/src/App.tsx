@@ -1,9 +1,40 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { DragEvent } from 'react'
+import { useAudioPlayer } from './player/useAudioPlayer'
+import { PlayerControls } from './player/PlayerControls'
 
 type Connection = 'checking' | 'connected' | 'unavailable'
 
 export default function App() {
   const [connection, setConnection] = useState<Connection>('checking')
+  const [file, setFile] = useState<File | null>(null)
+  const [importError, setImportError] = useState('')
+  const [dragging, setDragging] = useState(false)
+  const dragDepth = useRef(0)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const player = useAudioPlayer(file)
+
+  function importFiles(files: FileList) {
+    if (files.length !== 1) {
+      setImportError('请每次选择一个音频文件，当前音频保持不变。')
+      return
+    }
+    const next = files[0]
+    if (!next.size) {
+      setImportError('此文件为空，请选择有效音频。')
+      return
+    }
+    if (!next.type.startsWith('audio/') && !/\.(mp3|wav|m4a|flac|ogg|aac|opus|webm)$/i.test(next.name)) {
+      setImportError('请选择音频文件，例如 MP3、WAV、M4A 或 FLAC。')
+      return
+    }
+    setImportError('')
+    setFile(next)
+  }
+
+  function isFileDrag(event: DragEvent) {
+    return event.dataTransfer.types.includes('Files')
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -35,15 +66,51 @@ export default function App() {
   }, [])
 
   return (
-    <div className="app">
+    <div className={`app${dragging ? ' dragging' : ''}`}
+      onDragEnter={(event) => {
+        if (!isFileDrag(event)) return
+        event.preventDefault()
+        dragDepth.current += 1
+        setDragging(true)
+      }}
+      onDragOver={(event) => {
+        if (!isFileDrag(event)) return
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'copy'
+      }}
+      onDragLeave={(event) => {
+        if (!isFileDrag(event)) return
+        dragDepth.current = Math.max(0, dragDepth.current - 1)
+        if (dragDepth.current === 0) setDragging(false)
+      }}
+      onDrop={(event) => {
+        if (!isFileDrag(event)) return
+        event.preventDefault()
+        dragDepth.current = 0
+        setDragging(false)
+        importFiles(event.dataTransfer.files)
+      }}
+    >
       <header className="topbar">
-        <h1>English Listening</h1>
+        <div className="file-info">
+          <h1>English Listening</h1>
+          <div className="filename" title={file?.name}>{file ? `${file.name} · ${(file.size / 1024 / 1024).toFixed(1)} MB` : '本地英语听力播放器'}</div>
+        </div>
+        <input ref={fileInput} className="file-input" type="file"
+          aria-label="选择音频文件" accept="audio/*,.mp3,.wav,.m4a,.flac,.ogg,.aac,.opus,.webm"
+          onChange={(event) => {
+            if (event.target.files?.length) importFiles(event.target.files)
+            event.target.value = ''
+          }}
+        />
+        <button onClick={() => fileInput.current?.click()}>打开音频</button>
         <span className="connection" role="status">
           {connection === 'checking' && '正在连接本地服务…'}
           {connection === 'connected' && '本地服务已连接'}
-          {connection === 'unavailable' && '本地服务未连接，请启动后端后刷新'}
+          {connection === 'unavailable' && '本地服务未连接 · 基础播放仍可用'}
         </span>
       </header>
+      {importError && <div className="import-error error" role="alert">{importError}</div>}
       <main className="workspace">
         <aside aria-label="听力导航">
           <h2>听力导航</h2>
@@ -52,12 +119,15 @@ export default function App() {
         <section className="transcript" aria-labelledby="transcript-title">
           <h2 id="transcript-title">听力原文</h2>
           <div className="empty-state">
-            <p className="empty-title">从一段听力开始</p>
-            <p>项目骨架已就绪，下一步接入本地音频播放。</p>
+            <p className="empty-title">{file ? (player.ready ? '音频已载入' : player.error ? '音频无法播放' : '正在读取音频') : '拖入一段听力'}</p>
+            <p>{file ? '使用底部控制栏开始播放，也可以拖入另一段音频。' : '将音频拖到窗口中，或点击“打开音频”。'}</p>
+            <p>{file ? '语音识别尚未接入，当前仅提供基础播放。' : 'MP3 / WAV / M4A / FLAC · 每次一个文件'}</p>
+            {!file && <p>音频仅在本机播放，不会上传。</p>}
           </div>
         </section>
       </main>
-      <footer className="player" aria-label="播放器状态">尚未载入音频</footer>
+      <PlayerControls player={player} hasFile={Boolean(file)} />
+      {dragging && <div className="drop-overlay">松开以载入音频</div>}
     </div>
   )
 }
