@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const
+
 export function formatTime(seconds: number): string {
   const value = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0
   const hours = Math.floor(value / 3600)
@@ -15,6 +17,7 @@ export function useAudioPlayer(file: File | null) {
   const [currentTime, setCurrentTime] = useState(0)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
+  const [playbackRate, setPlaybackRate] = useState(1)
 
   useEffect(() => {
     setPlaying(false)
@@ -66,6 +69,20 @@ export function useAudioPlayer(file: File | null) {
     }
   }, [file])
 
+  // Changing speed must not recreate the element, seek, or interrupt playback.
+  // Reapply to a replacement file while retaining the session's selected speed.
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio) return
+    audio.defaultPlaybackRate = playbackRate
+    audio.playbackRate = playbackRate
+    audio.preservesPitch = true
+  }, [file, playbackRate])
+
+  function changePlaybackRate(rate: number) {
+    if (PLAYBACK_RATES.some(value => value === rate)) setPlaybackRate(rate)
+  }
+
   async function togglePlayback() {
     const audio = audioRef.current
     if (!audio || !ready) return
@@ -93,5 +110,5 @@ export function useAudioPlayer(file: File | null) {
     seek((audioRef.current?.currentTime ?? 0) + seconds)
   }
 
-  return { playing, duration, currentTime, ready, error, togglePlayback, seek, skip }
+  return { playing, duration, currentTime, ready, error, playbackRate, changePlaybackRate, togglePlayback, seek, skip }
 }

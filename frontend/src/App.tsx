@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useAudioPlayer } from './player/useAudioPlayer'
 import { PlayerControls } from './player/PlayerControls'
+import { usePlayerShortcuts } from './player/usePlayerShortcuts'
 
 type Connection = 'checking' | 'connected' | 'unavailable'
 
@@ -13,6 +14,7 @@ export default function App() {
   const dragDepth = useRef(0)
   const fileInput = useRef<HTMLInputElement>(null)
   const player = useAudioPlayer(file)
+  usePlayerShortcuts(player)
 
   function importFiles(files: FileList) {
     if (files.length !== 1) {

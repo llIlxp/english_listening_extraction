@@ -29,12 +29,14 @@ aside { padding: 28px; border-right: 1px solid var(--border); overflow-y: auto; 
 button { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 9px 16px; cursor: pointer; white-space: nowrap; }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .45; cursor: not-allowed; }
-button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .primary { background: var(--accent); color: #fff; border-color: var(--accent); min-width: 96px; }
 .timeline { display: flex; align-items: center; gap: 14px; max-width: 1100px; margin: 0 auto 16px; }
 .timeline input { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; }
 .time { font-variant-numeric: tabular-nums; min-width: 42px; }
-.playback-buttons { display: flex; justify-content: center; gap: 12px; }
+.playback-buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+.speed-control { display: flex; align-items: center; gap: 8px; }
+.speed-control select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 9px 6px; cursor: pointer; }
 .player-hint { margin: 12px 0 0; font-size: 12px; }
 .error { color: #b42318; }
 .import-error { padding: 12px 28px; border-bottom: 1px solid var(--border); }

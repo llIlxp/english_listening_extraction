@@ -1,4 +1,4 @@
-import { formatTime, useAudioPlayer } from './useAudioPlayer'
+import { formatTime, PLAYBACK_RATES, useAudioPlayer } from './useAudioPlayer'
 
 type Props = { player: ReturnType<typeof useAudioPlayer>; hasFile: boolean }
 
@@ -22,7 +22,15 @@ export function PlayerControls({ player, hasFile }: Props) {
           {player.playing ? '暂停' : '播放'}
         </button>
         <button disabled={!player.ready} onClick={() => player.skip(5)} aria-label="前进 5 秒">+5 秒</button>
+        <label className="speed-control">
+          倍速
+          <select aria-label="播放速度" value={player.playbackRate}
+            onChange={(event) => player.changePlaybackRate(Number(event.target.value))}>
+            {PLAYBACK_RATES.map(rate => <option key={rate} value={rate}>{Number.isInteger(rate) ? rate.toFixed(1) : rate}×</option>)}
+          </select>
+        </label>
       </div>
+      <p className="player-hint">页面快捷键：Space 播放 / 暂停 · ← / → 前后 5 秒</p>
       {!hasFile && <p className="player-hint">选择或拖入音频即可开始</p>}
       {hasFile && !player.ready && !player.error && <p className="player-hint" role="status">正在读取音频…</p>}
       {player.error && <p className="error player-hint" role="alert">{player.error}</p>}
