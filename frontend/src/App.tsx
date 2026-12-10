@@ -3,12 +3,14 @@ import type { DragEvent } from 'react'
 import { useAudioPlayer } from './player/useAudioPlayer'
 import { PlayerControls } from './player/PlayerControls'
 import { usePlayerShortcuts } from './player/usePlayerShortcuts'
+import { LocalAsr } from './asr/LocalAsr'
 
 type Connection = 'checking' | 'connected' | 'unavailable'
 
 export default function App() {
   const [connection, setConnection] = useState<Connection>('checking')
   const [file, setFile] = useState<File | null>(null)
+  const [importId, setImportId] = useState(0)
   const [importError, setImportError] = useState('')
   const [dragging, setDragging] = useState(false)
   const dragDepth = useRef(0)
@@ -32,6 +34,7 @@ export default function App() {
     }
     setImportError('')
     setFile(next)
+    setImportId(value => value + 1)
   }
 
   function isFileDrag(event: DragEvent) {
@@ -120,12 +123,12 @@ export default function App() {
         </aside>
         <section className="transcript" aria-labelledby="transcript-title">
           <h2 id="transcript-title">听力原文</h2>
-          <div className="empty-state">
-            <p className="empty-title">{file ? (player.ready ? '音频已载入' : player.error ? '音频无法播放' : '正在读取音频') : '拖入一段听力'}</p>
-            <p>{file ? '使用底部控制栏开始播放，也可以拖入另一段音频。' : '将音频拖到窗口中，或点击“打开音频”。'}</p>
-            <p>{file ? '语音识别尚未接入，当前仅提供基础播放。' : 'MP3 / WAV / M4A / FLAC · 每次一个文件'}</p>
-            {!file && <p>音频仅在本机播放，不会上传。</p>}
-          </div>
+          {file ? <LocalAsr key={importId} file={file} /> : <div className="empty-state">
+            <p className="empty-title">拖入一段听力</p>
+            <p>将音频拖到窗口中，或点击“打开音频”。</p>
+            <p>MP3 / WAV / M4A / FLAC · 每次一个文件</p>
+            <p>基础播放无需识别；本地识别仅将音频传至本机后端。</p>
+          </div>}
         </section>
       </main>
       <PlayerControls player={player} hasFile={Boolean(file)} />

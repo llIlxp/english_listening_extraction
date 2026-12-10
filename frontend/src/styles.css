@@ -39,6 +39,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .speed-control select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 9px 6px; cursor: pointer; }
 .player-hint { margin: 12px 0 0; font-size: 12px; }
 .error { color: #b42318; }
+.asr-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.asr-controls select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+.asr-note { font-size: 12px; }
+.asr-segments { list-style: none; padding: 0; margin-top: 28px; }
+.asr-segments li { display: flex; align-items: baseline; gap: 20px; padding: 14px 0; line-height: 1.8; border-bottom: 1px solid var(--border); }
+.segment-time { flex-shrink: 0; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .import-error { padding: 12px 28px; border-bottom: 1px solid var(--border); }
 .drop-overlay { pointer-events: none; position: fixed; inset: 10px; display: grid; place-items: center; background: var(--surface); border: 2px dashed var(--accent); color: var(--accent); font-size: 24px; z-index: 10; }
 
