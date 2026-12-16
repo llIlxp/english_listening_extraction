@@ -1,4 +1,4 @@
-"""Single local task with bounded in-memory results and cancellable subprocess."""
+"""从 TaskManager.run 看子进程事件如何变成轮询快照。取消和正常退出共用清理路径。"""
 import asyncio
 from dataclasses import dataclass, field
 import json
@@ -81,6 +81,7 @@ class TaskManager:
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
                 limit=1024 * 1024,
             )
+            # 创建进程也会让出控制权，此时 cancel 可能还拿不到进程句柄。
             if task.status == "cancelled":
                 task.process.kill()
             assert task.process.stdout

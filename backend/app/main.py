@@ -1,4 +1,4 @@
-"""Loopback HTTP service; playback remains independent of ASR."""
+"""本机接口。transcribe 流式接收音频，交给 TaskManager，前端通过 task_status 轮询。"""
 from contextlib import asynccontextmanager
 import asyncio
 from pathlib import Path

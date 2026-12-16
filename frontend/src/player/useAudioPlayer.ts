@@ -1,3 +1,4 @@
+// 播放入口是 togglePlayback 和 seek。媒体事件回写界面，播放不依赖识别服务。
 import { useEffect, useRef, useState } from 'react'
 
 export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const
@@ -27,8 +28,7 @@ export function useAudioPlayer(file: File | null) {
     setError('')
     if (!file) return
 
-    // Each import owns its element and URL, so events from an old file cannot
-    // update the new file. Playback never depends on the backend connection.
+    // 每次导入独占元素和 URL，清理时先解绑回调，避免旧文件的事件改写新进度。
     const url = URL.createObjectURL(file)
     const audio = new Audio()
     audioRef.current = audio
@@ -69,8 +69,7 @@ export function useAudioPlayer(file: File | null) {
     }
   }, [file])
 
-  // Changing speed must not recreate the element, seek, or interrupt playback.
-  // Reapply to a replacement file while retaining the session's selected speed.
+  // 倍速单独同步，调速不会重建音频，换文件也能沿用本次选择。
   useEffect(() => {
     const audio = audioRef.current
     if (!audio) return

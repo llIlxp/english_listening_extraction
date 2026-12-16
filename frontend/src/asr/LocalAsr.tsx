@@ -1,3 +1,4 @@
+// 从 start 跟踪上传和轮询。任务只负责原文，失败或取消不改变播放器状态。
 import { useEffect, useRef, useState } from 'react'
 import { formatTime } from '../player/useAudioPlayer'
 
@@ -17,8 +18,7 @@ async function cancel(run: Run) {
   run.stopped = true
   window.clearTimeout(run.timer)
   const remove = () => fetch(`/api/asr/tasks/${run.id}`, { method: 'DELETE', keepalive: true, signal: AbortSignal.timeout(15000) })
-  // Cancellation can race the upload reaching the server. Repeat after upload
-  // finishes, so a late POST cannot leave an orphan inference task running.
+  // 首次取消可能先于上传到达后端。等上传结束再取消一次，避免留下无人轮询的推理进程。
   await remove().catch(() => undefined)
   if (run.upload) await run.upload.catch(() => undefined)
   const result = await remove()
@@ -59,6 +59,7 @@ export function LocalAsr({ file }: { file: File }) {
     setBusy(true)
     setError('')
     setTask({ id: run.id, status: 'uploading', message: '正在将音频传至本机后端…', segments: [] })
+    // 取消无法撤回已经返回的响应，旧轮询不能覆盖重试后的原文。
     const current = () => runRef.current === run && !run.stopped
 
     async function poll() {

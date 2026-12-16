@@ -1,3 +1,4 @@
+// 从 importFiles 看一次导入：文件交给播放器，递增的 key 让旧识别面板卸载并取消任务。
 import { useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useAudioPlayer } from './player/useAudioPlayer'
