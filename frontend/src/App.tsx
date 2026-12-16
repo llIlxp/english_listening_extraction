@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useAudioPlayer } from './player/useAudioPlayer'
 import { PlayerControls } from './player/PlayerControls'
-import { usePlayerShortcuts } from './player/usePlayerShortcuts'
 import { LocalAsr } from './asr/LocalAsr'
 
 type Connection = 'checking' | 'connected' | 'unavailable'
@@ -17,7 +16,6 @@ export default function App() {
   const dragDepth = useRef(0)
   const fileInput = useRef<HTMLInputElement>(null)
   const player = useAudioPlayer(file)
-  usePlayerShortcuts(player)
 
   function importFiles(files: FileList) {
     if (files.length !== 1) {
@@ -124,7 +122,7 @@ export default function App() {
         </aside>
         <section className="transcript" aria-labelledby="transcript-title">
           <h2 id="transcript-title">听力原文</h2>
-          {file ? <LocalAsr key={importId} file={file} /> : <div className="empty-state">
+          {file ? <LocalAsr key={importId} file={file} player={player} /> : <div className="empty-state">
             <p className="empty-title">拖入一段听力</p>
             <p>将音频拖到窗口中，或点击“打开音频”。</p>
             <p>MP3 / WAV / M4A / FLAC · 每次一个文件</p>

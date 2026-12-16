@@ -1,9 +1,9 @@
 // 从 start 跟踪上传和轮询。任务只负责原文，失败或取消不改变播放器状态。
 import { useEffect, useRef, useState } from 'react'
-import { formatTime } from '../player/useAudioPlayer'
+import { Transcript, type Sentence } from './Transcript'
+import type { useAudioPlayer } from '../player/useAudioPlayer'
 
-type Segment = { start: number; end: number; text: string; words: { start: number; end: number; text: string; confidence: number | null }[] }
-type Task = { id: string; status: 'uploading' | 'running' | 'completed' | 'cancelled' | 'failed'; message: string; segments: Segment[] }
+type Task = { id: string; status: 'uploading' | 'running' | 'completed' | 'cancelled' | 'failed'; message: string; sentences: Sentence[] }
 type Run = { id: string; stopped: boolean; upload?: Promise<Response>; timer?: number }
 
 async function readResponse(response: Response): Promise<Task> {
@@ -25,7 +25,7 @@ async function cancel(run: Run) {
   if (!result.ok && result.status !== 404) throw new Error('取消失败，请检查本地服务。')
 }
 
-export function LocalAsr({ file }: { file: File }) {
+export function LocalAsr({ file, player }: { file: File; player: ReturnType<typeof useAudioPlayer> }) {
   const [models, setModels] = useState<string[]>(['tiny.en', 'base.en', 'small.en', 'medium.en'])
   const [model, setModel] = useState('small.en')
   const [task, setTask] = useState<Task | null>(null)
@@ -58,7 +58,8 @@ export function LocalAsr({ file }: { file: File }) {
     runRef.current = run
     setBusy(true)
     setError('')
-    setTask({ id: run.id, status: 'uploading', message: '正在将音频传至本机后端…', segments: [] })
+    player.setLoop(null)
+    setTask({ id: run.id, status: 'uploading', message: '正在将音频传至本机后端…', sentences: [] })
     // 取消无法撤回已经返回的响应，旧轮询不能覆盖重试后的原文。
     const current = () => runRef.current === run && !run.stopped
 
@@ -119,16 +120,11 @@ export function LocalAsr({ file }: { file: File }) {
         {busy && <button disabled={cancelling} onClick={() => void stop()}>{cancelling ? '正在取消…' : '取消识别'}</button>}
       </div>
       <p className="asr-note">首次使用所选模型需要联网下载，下载后可离线识别。音频仅传至本机后端，使用 CPU / INT8；不开始识别也可正常播放。</p>
-      <p className="asr-note">以下原文由 ASR 生成，可能与官方原文不同。目前显示识别片段及时间范围，尚未精确分句或解析题号。</p>
+      <p className="asr-note">以下原文由 ASR 生成，可能与官方原文不同。按标点和词时间分句，标为“片段”的行仅有整段定位。</p>
       {task && <p role="status">{task.message}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {task?.status === 'failed' && <p className="error" role="alert">识别失败，可检查原因后重新识别。音频播放不受影响。</p>}
-      <ol className="asr-segments" aria-label="识别片段">
-        {task?.segments.map((segment, index) => <li key={index}>
-          <span className="segment-time">{formatTime(segment.start)}–{formatTime(segment.end)}</span>
-          <span lang="en">{segment.text}</span>
-        </li>)}
-      </ol>
+      <Transcript player={player} rows={task?.sentences ?? []} />
     </div>
   )
 }

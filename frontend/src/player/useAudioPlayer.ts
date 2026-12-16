@@ -12,6 +12,7 @@ export function formatTime(seconds: number): string {
 }
 
 export function useAudioPlayer(file: File | null) {
+  const [loop, setLoop] = useState<{ start: number; end: number } | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [playing, setPlaying] = useState(false)
   const [duration, setDuration] = useState(0)
@@ -21,6 +22,7 @@ export function useAudioPlayer(file: File | null) {
   const [playbackRate, setPlaybackRate] = useState(1)
 
   useEffect(() => {
+    setLoop(null)
     setPlaying(false)
     setDuration(0)
     setCurrentTime(0)
@@ -78,6 +80,26 @@ export function useAudioPlayer(file: File | null) {
     audio.preservesPitch = true
   }, [file, playbackRate])
 
+  useEffect(() => {
+    const audio = audioRef.current
+    if (!audio || !loop) return
+    // timeupdate 间隔较长，用更短的间隔检查句尾。末句可能先触发 ended。
+    function repeat() {
+      if (!audio) return
+      audio.currentTime = loop!.start
+      setCurrentTime(audio.currentTime)
+      if (audio.paused) void audio.play().catch(() => setError('循环播放失败，请重新播放。'))
+    }
+    const timer = window.setInterval(() => {
+      if (!audio.paused && audio.currentTime >= loop.end) repeat()
+    }, 20)
+    audio.addEventListener('ended', repeat)
+    return () => {
+      window.clearInterval(timer)
+      audio.removeEventListener('ended', repeat)
+    }
+  }, [loop, file])
+
   function changePlaybackRate(rate: number) {
     if (PLAYBACK_RATES.some(value => value === rate)) setPlaybackRate(rate)
   }
@@ -101,6 +123,7 @@ export function useAudioPlayer(file: File | null) {
   function seek(time: number) {
     const audio = audioRef.current
     if (!audio || !ready || !Number.isFinite(time)) return
+    setLoop(null)
     audio.currentTime = Math.min(duration, Math.max(0, time))
     setCurrentTime(audio.currentTime)
   }
@@ -109,5 +132,5 @@ export function useAudioPlayer(file: File | null) {
     seek((audioRef.current?.currentTime ?? 0) + seconds)
   }
 
-  return { playing, duration, currentTime, ready, error, playbackRate, changePlaybackRate, togglePlayback, seek, skip }
+  return { loop, setLoop, playing, duration, currentTime, ready, error, playbackRate, changePlaybackRate, togglePlayback, seek, skip }
 }

@@ -25,9 +25,8 @@ def split_sentences(segment: Segment) -> list[Sentence]:
         if i < len(words) - 1 and (abbreviation or not token.endswith((".", "?", "!"))):
             continue
         start = words[first].start
-        if word.end <= start:
-            return fallback
+        # 尾词可能只有一个时间点，单独降级这一行，前面完整句子仍可循环。
         text = "".join(w.text for w in words[first:i + 1]).strip()
-        result.append(Sentence(start=start, end=word.end, text=text))
+        result.append(Sentence(start=start, end=word.end, text=text, coarse=word.end <= start))
         first = i + 1
     return result
