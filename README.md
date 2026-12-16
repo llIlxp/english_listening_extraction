@@ -1,6 +1,6 @@
 # English Listening
 
-本地英语听力增强播放器，第一版面向 CET-4。采用 React + TypeScript + Vite、Python + FastAPI，MIT 开源。
+本地英语听力增强播放器，第一版面向 CET-4。采用 React + TypeScript + Vite、Python + FastAPI，许可条款见 [LICENSE](LICENSE)。
 
 源码入口见 [按操作追踪代码](LEARNING.md)。
 
