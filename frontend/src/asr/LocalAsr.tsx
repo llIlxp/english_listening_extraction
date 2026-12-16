@@ -7,6 +7,13 @@ import type { useAudioPlayer } from '../player/useAudioPlayer'
 type Task = { exam?: Exam | null; id: string; status: 'uploading' | 'running' | 'completed' | 'cancelled' | 'failed'; message: string; sentences: Sentence[] }
 type Run = { id: string; stopped: boolean; upload?: Promise<Response>; timer?: number }
 
+// 后端只有一个任务槽。新面板复用这个清理信号，避免换文件自动启动时与上一次取消冲突。
+let previousCleanup = Promise.resolve()
+
+function preference(key: string) {
+  try { return localStorage.getItem(key) } catch { return null }
+}
+
 async function readResponse(response: Response): Promise<Task> {
   if (!response.ok) {
     const data = await response.json().catch(() => null)
@@ -28,7 +35,12 @@ async function cancel(run: Run) {
 
 export function LocalAsr({ file, player, exam, onExam }: { exam: Exam | null; onExam: (exam: Exam | null) => void; file: File; player: ReturnType<typeof useAudioPlayer> }) {
   const [models, setModels] = useState<string[]>(['tiny.en', 'base.en', 'small.en', 'medium.en'])
-  const [model, setModel] = useState('small.en')
+  const [model, setModel] = useState(() => preference('localModel') || 'small.en')
+  const [auto, setAuto] = useState(() => preference('autoLocal') === 'true')
+  function remember(key: string, value: string) {
+    try { localStorage.setItem(key, value) }
+    catch { setError('浏览器无法保存偏好，下次导入请重新设置。') }
+  }
   const [task, setTask] = useState<Task | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -40,12 +52,18 @@ export function LocalAsr({ file, player, exam, onExam }: { exam: Exam | null; on
     void fetch('/api/asr/models', { signal: controller.signal }).then(r => r.ok ? r.json() : null)
       .then(data => { if (!controller.signal.aborted && Array.isArray(data?.models)) setModels(data.models) })
       .catch(() => undefined)
+    // 只在导入时读取自动启动选项。StrictMode 的首次试挂载会在定时器触发前清理。
+    const timer = auto ? window.setTimeout(() => {
+      if (!runRef.current) void start()
+    }, 0) : undefined
     const onPageHide = () => { if (runRef.current) void cancel(runRef.current).catch(() => undefined) }
     window.addEventListener('pagehide', onPageHide)
     return () => {
+      window.clearTimeout(timer)
       controller.abort()
       window.removeEventListener('pagehide', onPageHide)
-      if (runRef.current) void cancel(runRef.current).catch(() => undefined)
+      if (runRef.current?.upload) previousCleanup = cancel(runRef.current).catch(() => undefined)
+      else if (runRef.current) runRef.current.stopped = true
     }
   }, [])
 
@@ -82,6 +100,8 @@ export function LocalAsr({ file, player, exam, onExam }: { exam: Exam | null; on
     }
 
     try {
+      await previousCleanup
+      if (!current()) return
       run.upload = fetch(`/api/asr/tasks/${run.id}?model=${encodeURIComponent(model)}&refresh=${task?.status === 'completed'}`, {
         method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
         signal: AbortSignal.timeout(120000),
@@ -116,10 +136,17 @@ export function LocalAsr({ file, player, exam, onExam }: { exam: Exam | null; on
   return (
     <div className="asr-panel">
       <div className="asr-controls">
-        <label>本地模型 <select aria-label="本地识别模型" value={model} disabled={busy} onChange={e => setModel(e.target.value)}>
+        <label>本地模型 <select aria-label="本地识别模型" value={model} disabled={busy} onChange={e => {
+          setModel(e.target.value)
+          remember('localModel', e.target.value)
+        }}>
           {models.map(name => <option key={name} value={name}>{name}{name === 'small.en' ? '（推荐）' : ''}</option>)}
         </select></label>
         <button disabled={busy} onClick={() => void start()}>{task ? '重新识别' : '开始本地识别'}</button>
+        <label><input type="checkbox" checked={auto} onChange={e => {
+          setAuto(e.target.checked)
+          remember('autoLocal', String(e.target.checked))
+        }} /> 下次导入自动本地识别</label>
         {busy && <button disabled={cancelling} onClick={() => void stop()}>{cancelling ? '正在取消…' : '取消识别'}</button>}
       </div>
       <p className="asr-note">首次使用所选模型需要联网下载，下载后可离线识别。音频仅传至本机后端，使用 CPU / INT8；不开始识别也可正常播放。</p>
