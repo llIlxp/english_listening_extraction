@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 from uuid import UUID
 
+from .transcript import split_sentences
 from .asr.base import ProviderEvent
 from .asr.local import LocalProvider
 
@@ -21,6 +22,7 @@ class Task:
     status: str = "uploading"
     message: str = "正在接收本机音频…"
     segments: list[dict] = field(default_factory=list)
+    sentences: list[dict] = field(default_factory=list)
     provider_version: str | None = None
     receiving: bool = True
     process: asyncio.subprocess.Process | None = None
@@ -28,7 +30,7 @@ class Task:
 
     def snapshot(self):
         return dict(id=self.id, model=self.model, status=self.status, message=self.message,
-                    segments=self.segments, provider="faster-whisper", provider_version=self.provider_version,
+                    segments=self.segments, sentences=self.sentences, provider="faster-whisper", provider_version=self.provider_version,
                     capabilities=LocalProvider.capabilities)
 
 
@@ -97,6 +99,7 @@ class TaskManager:
                     task.message = event.message
                 elif event.kind == "segment" and event.segment:
                     task.segments.append(event.segment.model_dump())
+                    task.sentences.extend(s.model_dump() for s in split_sentences(event.segment))
                     task.message = f"已识别至 {event.segment.end:.1f} 秒（音频位置，非完成百分比）"
                 elif event.kind == "complete":
                     completed = True

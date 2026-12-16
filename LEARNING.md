@@ -2,4 +2,5 @@
 
 - 拖入音频 → [App.importFiles](frontend/src/App.tsx) 校验文件 → [useAudioPlayer](frontend/src/player/useAudioPlayer.ts) 创建独立 Audio，媒体事件更新底部进度。换文件时旧元素卸载，倍速保留。
 - 点击本地识别 → [LocalAsr.start](frontend/src/asr/LocalAsr.tsx) → [transcribe](backend/app/main.py) → [TaskManager.run](backend/app/tasks.py) 启动 [worker](backend/app/asr/worker.py) → [LocalProvider.transcribe](backend/app/asr/local.py) 逐段返回 [ProviderEvent](backend/app/asr/base.py)。poll 读取快照，current 拦截迟到的结果。
+- 收到 segment → [split_sentences](backend/app/transcript.py) 按词时间切分 → Task.snapshot 返回 sentences。片段边界也会断句，以免后续增量改写已发布的区间。
 - 取消识别 → LocalAsr 的 cancel 停止轮询并发 DELETE → TaskManager.cancel 终止进程 → run 的 finally 回收临时音频。
