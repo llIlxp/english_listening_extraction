@@ -20,6 +20,11 @@ p { line-height: 1.7; color: var(--muted); font-size: 14px; }
 .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px 1fr; }
 aside { padding: 28px; border-right: 1px solid var(--border); overflow-y: auto; }
 .transcript { padding: 28px 40px; overflow-y: auto; background: var(--surface); }
+.exam h3 { font-size: 14px; margin: 24px 0 10px; }
+.material { margin-bottom: 14px; }
+.material button { display: flex; justify-content: space-between; width: 100%; padding: 7px; font-size: 13px; flex-wrap: wrap; border-color: transparent; background: transparent; }
+.material button:first-child { background: var(--surface); font-weight: 600; }
+.material small { color: var(--muted); }
 .empty-state { margin: 16vh auto 0; max-width: 480px; text-align: center; }
 .empty-title { color: inherit; font-size: 24px; margin-bottom: 8px; }
 .player { flex-shrink: 0; padding: 20px 28px; border-top: 1px solid var(--border); background: var(--surface); color: var(--muted); text-align: center; font-size: 14px; }

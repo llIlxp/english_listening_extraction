@@ -25,7 +25,7 @@ export function usePlayerShortcuts({ ready, togglePlayback, skip }: Actions, ext
       } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault()
         skip(event.key === 'ArrowLeft' ? -5 : 5)
-      } else if (extra && ['ArrowUp', 'ArrowDown', 'r', 'h'].includes(event.key)) {
+      } else if (extra && ['ArrowUp', 'ArrowDown', 'r', 'h', '[', ']'].includes(event.key)) {
         event.preventDefault()
         if (!event.repeat) extra(event.key)
       }

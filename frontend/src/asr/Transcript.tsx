@@ -10,7 +10,7 @@ function timestamp(seconds: number) {
 
 export type Sentence = { start: number; end: number; text: string; coarse: boolean }
 
-export function Transcript({ rows, player }: { rows: Sentence[]; player: ReturnType<typeof useAudioPlayer> }) {
+export function Transcript({ rows, player, questions }: { questions: number[]; rows: Sentence[]; player: ReturnType<typeof useAudioPlayer> }) {
   const [hidden, setHidden] = useState(false)
   const [follow, setFollow] = useState(true)
   const list = useRef<HTMLOListElement>(null)
@@ -19,6 +19,9 @@ export function Transcript({ rows, player }: { rows: Sentence[]; player: ReturnT
   const current = rows[active]
   const previous = rows.reduce<Sentence | undefined>((last, row) => row.start < (current?.start ?? time) ? row : last, undefined)
   const next = rows.find(row => row.start > time)
+  const questionIndex = questions.findIndex(start => start > time)
+  const nextQuestion = questions[questionIndex]
+  const previousQuestion = questions[(questionIndex < 0 ? questions.length : questionIndex) - 2]
   const canLoop = current && !current.coarse && current.end > current.start
 
   function toggleLoop() {
@@ -29,6 +32,8 @@ export function Transcript({ rows, player }: { rows: Sentence[]; player: ReturnT
   usePlayerShortcuts(player, key => {
     if (key === 'ArrowUp' && previous) player.seek(previous.start)
     if (key === 'ArrowDown' && next) player.seek(next.start)
+    if (key === '[' && previousQuestion !== undefined) player.seek(previousQuestion)
+    if (key === ']' && nextQuestion !== undefined) player.seek(nextQuestion)
     if (key === 'r') toggleLoop()
     if (key === 'h') setHidden(value => !value)
   })
@@ -44,6 +49,10 @@ export function Transcript({ rows, player }: { rows: Sentence[]; player: ReturnT
   if (!rows.length) return null
   return <>
     <div className="asr-controls">
+      {questions.length > 0 && <>
+        <button disabled={!player.ready || previousQuestion === undefined} onClick={() => player.seek(previousQuestion)}>上一题</button>
+        <button disabled={!player.ready || nextQuestion === undefined} onClick={() => player.seek(nextQuestion)}>下一题</button>
+      </>}
       <button disabled={!player.ready || !previous} onClick={() => player.seek(previous!.start)}>上一句</button>
       <button disabled={!player.ready || !next} onClick={() => player.seek(next!.start)}>下一句</button>
       <button disabled={!player.ready || (!player.loop && !canLoop)} aria-pressed={!!player.loop}

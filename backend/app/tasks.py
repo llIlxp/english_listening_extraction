@@ -7,7 +7,8 @@ from pathlib import Path
 import sys
 from uuid import UUID
 
-from .transcript import split_sentences
+from .exam import parse_exam
+from .transcript import Sentence, split_sentences
 from .asr.base import ProviderEvent
 from .asr.local import LocalProvider
 
@@ -23,6 +24,7 @@ class Task:
     message: str = "正在接收本机音频…"
     segments: list[dict] = field(default_factory=list)
     sentences: list[dict] = field(default_factory=list)
+    exam: dict | None = None
     provider_version: str | None = None
     receiving: bool = True
     process: asyncio.subprocess.Process | None = None
@@ -30,7 +32,7 @@ class Task:
 
     def snapshot(self):
         return dict(id=self.id, model=self.model, status=self.status, message=self.message,
-                    segments=self.segments, sentences=self.sentences, provider="faster-whisper", provider_version=self.provider_version,
+                    segments=self.segments, sentences=self.sentences, exam=self.exam, provider="faster-whisper", provider_version=self.provider_version,
                     capabilities=LocalProvider.capabilities)
 
 
@@ -107,6 +109,8 @@ class TaskManager:
             code = await task.process.wait()
             if task.status not in TERMINAL:
                 task.status = "completed" if code == 0 and completed else "failed"
+                if task.status == "completed":
+                    task.exam = parse_exam([Sentence.model_validate(row) for row in task.sentences])
                 task.message = ("识别完成。" if task.segments else "识别完成，未检测到可识别的英语语音。") if task.status == "completed" else "识别进程意外退出，请检查依赖、内存或重试。"
         except Exception:
             if task.status != "cancelled":

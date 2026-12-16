@@ -1,9 +1,10 @@
 // 从 start 跟踪上传和轮询。任务只负责原文，失败或取消不改变播放器状态。
 import { useEffect, useRef, useState } from 'react'
+import { questionTimes, type Exam } from '../Navigation'
 import { Transcript, type Sentence } from './Transcript'
 import type { useAudioPlayer } from '../player/useAudioPlayer'
 
-type Task = { id: string; status: 'uploading' | 'running' | 'completed' | 'cancelled' | 'failed'; message: string; sentences: Sentence[] }
+type Task = { exam?: Exam | null; id: string; status: 'uploading' | 'running' | 'completed' | 'cancelled' | 'failed'; message: string; sentences: Sentence[] }
 type Run = { id: string; stopped: boolean; upload?: Promise<Response>; timer?: number }
 
 async function readResponse(response: Response): Promise<Task> {
@@ -25,7 +26,7 @@ async function cancel(run: Run) {
   if (!result.ok && result.status !== 404) throw new Error('取消失败，请检查本地服务。')
 }
 
-export function LocalAsr({ file, player }: { file: File; player: ReturnType<typeof useAudioPlayer> }) {
+export function LocalAsr({ file, player, onExam }: { onExam: (exam: Exam | null) => void; file: File; player: ReturnType<typeof useAudioPlayer> }) {
   const [models, setModels] = useState<string[]>(['tiny.en', 'base.en', 'small.en', 'medium.en'])
   const [model, setModel] = useState('small.en')
   const [task, setTask] = useState<Task | null>(null)
@@ -58,6 +59,7 @@ export function LocalAsr({ file, player }: { file: File; player: ReturnType<type
     runRef.current = run
     setBusy(true)
     setError('')
+    onExam(null)
     player.setLoop(null)
     setTask({ id: run.id, status: 'uploading', message: '正在将音频传至本机后端…', sentences: [] })
     // 取消无法撤回已经返回的响应，旧轮询不能覆盖重试后的原文。
@@ -68,6 +70,7 @@ export function LocalAsr({ file, player }: { file: File; player: ReturnType<type
         const result = await readResponse(await fetch(`/api/asr/tasks/${run.id}`, { signal: AbortSignal.timeout(15000) }))
         if (!current()) return
         setTask(result)
+        onExam(result.exam ?? null)
         if (result.status === 'running' || result.status === 'uploading') run.timer = window.setTimeout(poll, 800)
         else setBusy(false)
       } catch (cause) {
@@ -124,7 +127,7 @@ export function LocalAsr({ file, player }: { file: File; player: ReturnType<type
       {task && <p role="status">{task.message}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {task?.status === 'failed' && <p className="error" role="alert">识别失败，可检查原因后重新识别。音频播放不受影响。</p>}
-      <Transcript player={player} rows={task?.sentences ?? []} />
+      <Transcript questions={questionTimes(task?.exam)} player={player} rows={task?.sentences ?? []} />
     </div>
   )
 }

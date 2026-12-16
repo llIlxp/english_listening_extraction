@@ -4,4 +4,5 @@
 - 点击本地识别 → [LocalAsr.start](frontend/src/asr/LocalAsr.tsx) → [transcribe](backend/app/main.py) → [TaskManager.run](backend/app/tasks.py) 启动 [worker](backend/app/asr/worker.py) → [LocalProvider.transcribe](backend/app/asr/local.py) 逐段返回 [ProviderEvent](backend/app/asr/base.py)。poll 读取快照，current 拦截迟到的结果。
 - 收到 segment → [split_sentences](backend/app/transcript.py) 按词时间切分 → Task.snapshot 返回 sentences。片段边界也会断句，以免后续增量改写已发布的区间。
 - 点击原文 → [Transcript](frontend/src/asr/Transcript.tsx) 调用 seek 并解除循环。toggleLoop 保存句子区间，useAudioPlayer 在句尾回跳。高亮和滚动通过 currentTime 找到 active 行。
+- 识别完成 → [parse_exam](backend/app/exam.py) 先排除预告，再检查题号序列 → LocalAsr.onExam 更新 [Navigation](frontend/src/Navigation.tsx)。questionTimes 只收集有时间的播报，供 Transcript 切题。
 - 取消识别 → LocalAsr 的 cancel 停止轮询并发 DELETE → TaskManager.cancel 终止进程 → run 的 finally 回收临时音频。
