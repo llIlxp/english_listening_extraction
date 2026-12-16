@@ -6,7 +6,7 @@ import re
 
 from .transcript import Sentence
 
-VERSION = "cet4-1"
+VERSION = "cet4-2"
 SECTIONS = (
     ("A · 新闻", [(1, 2), (3, 4), (5, 7)]),
     ("B · 长对话", [(8, 11), (12, 15)]),
@@ -61,8 +61,17 @@ def corrected_exam(automatic, corrections):
     return result
 
 
+def cue_text(row: Sentence):
+    return re.sub(r"\btwenty (one|two|three|four|five)\b", r"twenty-\1", row.text.lower().strip())
+
+
 def detect_exam(rows: list[Sentence]):
-    return "CET-4" if any(PREVIEW.match(row.text.lower()) for row in rows) else None
+    groups = {pair for _, pairs in SECTIONS for pair in pairs}
+    for row in rows:
+        preview = PREVIEW.match(cue_text(row))
+        if preview and tuple(map(number, preview.groups())) in groups:
+            return "CET-4"
+    return None
 
 
 def parse_exam(rows: list[Sentence], kind: str | None = "CET-4"):
@@ -72,17 +81,22 @@ def parse_exam(rows: list[Sentence], kind: str | None = "CET-4"):
     questions = defaultdict(list)
     previous = 0
     for i, row in enumerate(rows):
-        text = re.sub(r"\btwenty (one|two|three|four|five)\b", r"twenty-\1", row.text.lower())
+        text = cue_text(row)
         preview = PREVIEW.match(text)
         if preview:
             # 预告和正文粘在一行时没有独立正文起点，不把下一句冒充开头。
             group = tuple(map(number, preview.groups()))
-            if i + 1 < len(rows) and re.search(r"\b(?:hear|heard|follows?|conversation|passage|report|news)[.!?:]?$", text):
+            # “you have just heard” 是正文之后的提问提示，即便下一行漏掉题号也不能当正文。
+            if re.search(r"\bheard\b", text):
+                continue
+            if i + 1 < len(rows) and re.search(r"\b(?:hear|follows?|conversation|passage|report|news|news item)[.!?:]?$", text):
                 body = rows[i + 1]
-                if not re.match(r"^(?:questions?|section|directions|now you will hear)\b", body.text, re.I):
+                if not re.match(r"^(?:questions?|section|directions|now (?:you will hear|listen)|listen to)\b", body.text, re.I):
                     materials[group].append(Cue(body, row.text, "预告时间粗略" if row.coarse else ""))
             continue
         match = QUESTION.match(text)
+        if match and re.match(r"\s*(?:to|through|and|[-–])\b", text[match.end():]):
+            continue
         if not match or not 1 <= (n := number(match[1])) <= 25:
             continue
         cue = Cue(row, row.text)

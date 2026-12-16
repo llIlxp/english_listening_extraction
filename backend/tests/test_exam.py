@@ -11,7 +11,7 @@ def parse(*lines):
 
 class ExamTests(unittest.TestCase):
     def test_preview_is_not_question(self):
-        material = parse("Questions eight to eleven are based on the conversation you have just heard.",
+        material = parse("Questions eight to eleven are based on the conversation you will hear.",
                          "Hi.", "Question 8.")[3]
         self.assertEqual(material["ranges"][0]["start"], 1)
         self.assertEqual(material["questions"][0]["ranges"], [{"start": 2, "end": 2.8}])
@@ -31,6 +31,18 @@ class ExamTests(unittest.TestCase):
         item = parse("Questions 1 and 2 are based on the news. Hello.", "Question one.")[0]
         self.assertEqual(item["ranges"], [])
         self.assertEqual(item["questions"][1]["status"], "未定位")
+
+    def test_post_material_reminder_is_not_a_new_body(self):
+        item = parse("Questions 1 and 2 will be based on the following news item.",
+                     "A train arrived.", "Questions 1 and 2 are based on the news you just heard.",
+                     "Where did the train arrive?")[0]
+        self.assertEqual(item["ranges"], [{"start": 1, "end": 1.8}])
+        self.assertEqual(item["status"], "可靠")
+        self.assertEqual(item["questions"][0]["ranges"], [])
+
+    def test_broken_range_is_not_question(self):
+        item = parse("Question 1 to ...")[0]
+        self.assertEqual(item["questions"][0]["ranges"], [])
 
     def test_no_detection_without_preview(self):
         self.assertIsNone(parse_exam([], None))
