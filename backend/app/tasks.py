@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import sys
+import sqlite3
+from .cache import Cache, recognition_key
 from uuid import UUID
 
 from .exam import parse_exam
@@ -20,6 +22,8 @@ class Task:
     id: str
     model: str
     path: Path
+    digest: str = ""
+    key: str = ""
     status: str = "uploading"
     message: str = "正在接收本机音频…"
     segments: list[dict] = field(default_factory=list)
@@ -39,6 +43,7 @@ class Task:
 class TaskManager:
     def __init__(self, root: Path):
         self.root = root.resolve()
+        self.cache = Cache(self.root)
         self.audio_dir = self.root / "audio"
         self.model_dir = self.root / "models"
         self.tasks: dict[str, Task] = {}
@@ -69,7 +74,16 @@ class TaskManager:
             raise ValueError("Invalid temporary audio path")
         task.path.unlink(missing_ok=True)
 
-    def start(self, task: Task):
+    def start(self, task: Task, refresh=False):
+        if task.digest:
+            task.key = recognition_key(task.digest, task.model)
+            try:
+                if not refresh and self.cache.restore(task):
+                    task.status, task.message = "completed", "已读取本机识别缓存。"
+                    return
+            except (sqlite3.Error, ValueError):
+                # 缓存损坏不能阻止本次推理，写回失败时再提示用户。
+                pass
         task.status = "running"
         task.message = "正在启动本地识别进程…"
         task.runner = asyncio.create_task(self.run(task))
@@ -112,6 +126,11 @@ class TaskManager:
                 if task.status == "completed":
                     task.exam = parse_exam([Sentence.model_validate(row) for row in task.sentences])
                 task.message = ("识别完成。" if task.segments else "识别完成，未检测到可识别的英语语音。") if task.status == "completed" else "识别进程意外退出，请检查依赖、内存或重试。"
+                if task.key and task.status == "completed" and task.segments:
+                    try:
+                        self.cache.save(task)
+                    except sqlite3.Error:
+                        task.message += " 本次结果未能写入缓存。"
         except Exception:
             if task.status != "cancelled":
                 task.status, task.message = "failed", "无法启动或读取识别进程，请检查本地依赖并重试。"

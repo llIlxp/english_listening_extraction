@@ -1,6 +1,8 @@
 """本机接口。transcribe 流式接收音频，交给 TaskManager，前端通过 task_status 轮询。"""
 from contextlib import asynccontextmanager
 import asyncio
+import hashlib
+import sqlite3
 from pathlib import Path
 from uuid import UUID
 
@@ -48,7 +50,7 @@ def models():
 
 
 @app.post("/api/asr/tasks/{task_id}")
-async def transcribe(task_id: UUID, request: Request, model: str = "small.en"):
+async def transcribe(task_id: UUID, request: Request, model: str = "small.en", refresh: bool = False):
     if model not in MODELS:
         raise HTTPException(422, "不支持的模型。")
     try:
@@ -56,6 +58,7 @@ async def transcribe(task_id: UUID, request: Request, model: str = "small.en"):
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     try:
+        digest = hashlib.sha256()
         size = 0
         with task.path.open("wb") as output:
             async for chunk in request.stream():
@@ -64,11 +67,13 @@ async def transcribe(task_id: UUID, request: Request, model: str = "small.en"):
                 size += len(chunk)
                 if size > MAX_AUDIO_BYTES:
                     raise HTTPException(413, "音频超过当前 300 MB 处理上限。")
+                digest.update(chunk)
                 output.write(chunk)
         if task.status != "cancelled":
             if not size:
                 raise HTTPException(400, "音频文件为空。")
-            manager.start(task)
+            task.digest = digest.hexdigest()
+            manager.start(task, refresh)
         return task.snapshot()
     except asyncio.CancelledError:
         task.status, task.message = "cancelled", "音频传输已中断。"
@@ -82,6 +87,23 @@ async def transcribe(task_id: UUID, request: Request, model: str = "small.en"):
         task.receiving = False
         if task.status != "running":
             manager.cleanup(task)
+
+
+@app.get("/api/cache")
+def cache_size():
+    path = manager.cache.path
+    return {"bytes": path.stat().st_size if path.exists() else 0}
+
+
+@app.delete("/api/cache")
+async def clear_cache():
+    if any(t.receiving or (t.runner and not t.runner.done()) for t in manager.tasks.values()):
+        raise HTTPException(409, "请等待当前识别结束。")
+    try:
+        manager.cache.clear()
+    except sqlite3.Error as exc:
+        raise HTTPException(500, "清空缓存失败，请检查本机存储。") from exc
+    return cache_size()
 
 
 def find_task(task_id: UUID):

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useAudioPlayer } from './player/useAudioPlayer'
 import { PlayerControls } from './player/PlayerControls'
+import { CacheSettings } from './CacheSettings'
 import { Navigation, type Exam } from './Navigation'
 import { LocalAsr } from './asr/LocalAsr'
 
@@ -111,6 +112,7 @@ export default function App() {
           }}
         />
         <button onClick={() => fileInput.current?.click()}>打开音频</button>
+        <CacheSettings />
         <span className="connection" role="status">
           {connection === 'checking' && '正在连接本地服务…'}
           {connection === 'connected' && '本地服务已连接'}

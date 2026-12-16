@@ -25,6 +25,8 @@ aside { padding: 28px; border-right: 1px solid var(--border); overflow-y: auto; 
 .material button { display: flex; justify-content: space-between; width: 100%; padding: 7px; font-size: 13px; flex-wrap: wrap; border-color: transparent; background: transparent; }
 .material button:first-child { background: var(--surface); font-weight: 600; }
 .material small { color: var(--muted); }
+dialog { background: var(--surface); color: inherit; border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+dialog::backdrop { background: #10182855; }
 .empty-state { margin: 16vh auto 0; max-width: 480px; text-align: center; }
 .empty-title { color: inherit; font-size: 24px; margin-bottom: 8px; }
 .player { flex-shrink: 0; padding: 20px 28px; border-top: 1px solid var(--border); background: var(--surface); color: var(--muted); text-align: center; font-size: 14px; }

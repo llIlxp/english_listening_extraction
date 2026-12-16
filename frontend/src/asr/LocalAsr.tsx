@@ -82,7 +82,7 @@ export function LocalAsr({ file, player, onExam }: { onExam: (exam: Exam | null)
     }
 
     try {
-      run.upload = fetch(`/api/asr/tasks/${run.id}?model=${encodeURIComponent(model)}`, {
+      run.upload = fetch(`/api/asr/tasks/${run.id}?model=${encodeURIComponent(model)}&refresh=${task?.status === 'completed'}`, {
         method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
         signal: AbortSignal.timeout(120000),
       })
