@@ -23,7 +23,9 @@ aside { padding: 28px; border-right: 1px solid var(--border); overflow-y: auto; 
 .exam h3 { font-size: 14px; margin: 24px 0 10px; }
 .material { margin-bottom: 14px; }
 .material button { display: flex; justify-content: space-between; width: 100%; padding: 7px; font-size: 13px; flex-wrap: wrap; border-color: transparent; background: transparent; }
-.material button:first-child { background: var(--surface); font-weight: 600; }
+.correction { display: flex; flex-wrap: wrap; }
+.correction button { color: var(--accent); width: auto; font-size: 12px; }
+.material > div:first-child > button { background: var(--surface); font-weight: 600; }
 .material small { color: var(--muted); }
 dialog { background: var(--surface); color: inherit; border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
 dialog::backdrop { background: #10182855; }

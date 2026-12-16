@@ -123,11 +123,11 @@ export default function App() {
       <main className="workspace">
         <aside aria-label="听力导航">
           <h2>听力导航</h2>
-          {exam ? <Navigation exam={exam} seek={player.seek} /> : <p>识别完成后显示四级材料与题号。</p>}
+          {exam ? <Navigation key={exam.taskId} exam={exam} player={player} onChange={setExam} /> : <p>识别完成后显示四级材料与题号。</p>}
         </aside>
         <section className="transcript" aria-labelledby="transcript-title">
           <h2 id="transcript-title">听力原文</h2>
-          {file ? <LocalAsr key={importId} file={file} player={player} onExam={setExam} /> : <div className="empty-state">
+          {file ? <LocalAsr key={importId} file={file} player={player} exam={exam} onExam={setExam} /> : <div className="empty-state">
             <p className="empty-title">拖入一段听力</p>
             <p>将音频拖到窗口中，或点击“打开音频”。</p>
             <p>MP3 / WAV / M4A / FLAC · 每次一个文件</p>

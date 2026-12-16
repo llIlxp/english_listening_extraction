@@ -26,7 +26,7 @@ async function cancel(run: Run) {
   if (!result.ok && result.status !== 404) throw new Error('取消失败，请检查本地服务。')
 }
 
-export function LocalAsr({ file, player, onExam }: { onExam: (exam: Exam | null) => void; file: File; player: ReturnType<typeof useAudioPlayer> }) {
+export function LocalAsr({ file, player, exam, onExam }: { exam: Exam | null; onExam: (exam: Exam | null) => void; file: File; player: ReturnType<typeof useAudioPlayer> }) {
   const [models, setModels] = useState<string[]>(['tiny.en', 'base.en', 'small.en', 'medium.en'])
   const [model, setModel] = useState('small.en')
   const [task, setTask] = useState<Task | null>(null)
@@ -70,7 +70,7 @@ export function LocalAsr({ file, player, onExam }: { onExam: (exam: Exam | null)
         const result = await readResponse(await fetch(`/api/asr/tasks/${run.id}`, { signal: AbortSignal.timeout(15000) }))
         if (!current()) return
         setTask(result)
-        onExam(result.exam ?? null)
+        onExam(result.exam ? { ...result.exam, taskId: result.id } : null)
         if (result.status === 'running' || result.status === 'uploading') run.timer = window.setTimeout(poll, 800)
         else setBusy(false)
       } catch (cause) {
@@ -127,7 +127,7 @@ export function LocalAsr({ file, player, onExam }: { onExam: (exam: Exam | null)
       {task && <p role="status">{task.message}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {task?.status === 'failed' && <p className="error" role="alert">识别失败，可检查原因后重新识别。音频播放不受影响。</p>}
-      <Transcript questions={questionTimes(task?.exam)} player={player} rows={task?.sentences ?? []} />
+      <Transcript questions={questionTimes(exam)} player={player} rows={task?.sentences ?? []} />
     </div>
   )
 }

@@ -4,12 +4,13 @@ from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
-import sys
 import sqlite3
-from .cache import Cache, recognition_key
+import sys
 from uuid import UUID
 
-from .exam import parse_exam
+from .cache import Cache, recognition_key
+
+from .exam import corrected_exam, parse_exam
 from .transcript import Sentence, split_sentences
 from .asr.base import ProviderEvent
 from .asr.local import LocalProvider
@@ -23,11 +24,13 @@ class Task:
     model: str
     path: Path
     digest: str = ""
+    correction_error: bool = False
     key: str = ""
     status: str = "uploading"
     message: str = "正在接收本机音频…"
     segments: list[dict] = field(default_factory=list)
     sentences: list[dict] = field(default_factory=list)
+    corrections: dict = field(default_factory=dict)
     exam: dict | None = None
     provider_version: str | None = None
     receiving: bool = True
@@ -35,8 +38,8 @@ class Task:
     runner: asyncio.Task | None = None
 
     def snapshot(self):
-        return dict(id=self.id, model=self.model, status=self.status, message=self.message,
-                    segments=self.segments, sentences=self.sentences, exam=self.exam, provider="faster-whisper", provider_version=self.provider_version,
+        return dict(id=self.id, model=self.model, status=self.status, message=self.message + (' 缓存或手动修正读取失败。' if self.correction_error else ''),
+                    segments=self.segments, sentences=self.sentences, exam=corrected_exam(self.exam, self.corrections) if self.exam else None, provider="faster-whisper", provider_version=self.provider_version,
                     capabilities=LocalProvider.capabilities)
 
 
@@ -78,12 +81,12 @@ class TaskManager:
         if task.digest:
             task.key = recognition_key(task.digest, task.model)
             try:
+                task.corrections = self.cache.corrections(task.digest)
                 if not refresh and self.cache.restore(task):
                     task.status, task.message = "completed", "已读取本机识别缓存。"
                     return
             except (sqlite3.Error, ValueError):
-                # 缓存损坏不能阻止本次推理，写回失败时再提示用户。
-                pass
+                task.correction_error = True
         task.status = "running"
         task.message = "正在启动本地识别进程…"
         task.runner = asyncio.create_task(self.run(task))

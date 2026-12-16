@@ -10,6 +10,9 @@ from fastapi import FastAPI, HTTPException, Request
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .asr.local import MODELS
+from pydantic import BaseModel, Field
+
+from .exam import entries
 from .tasks import TaskManager
 
 manager = TaskManager(Path(__file__).resolve().parents[2] / ".local" / "asr")
@@ -116,6 +119,24 @@ def find_task(task_id: UUID):
 @app.get("/api/asr/tasks/{task_id}")
 async def task_status(task_id: UUID):
     return find_task(task_id).snapshot()
+
+
+class Correction(BaseModel):
+    label: str
+    start: float | None = Field(ge=0, allow_inf_nan=False)
+
+
+@app.put("/api/asr/tasks/{task_id}/correction")
+async def correct_start(task_id: UUID, change: Correction):
+    task = find_task(task_id)
+    if not task.exam or change.label not in {item["label"] for item in entries(task.exam)}:
+        raise HTTPException(422, "找不到对应的题目或材料。")
+    try:
+        manager.cache.correct(task.digest, change.label, change.start)
+        task.corrections = manager.cache.corrections(task.digest)
+    except sqlite3.Error as exc:
+        raise HTTPException(500, "无法保存修正，请检查本机存储。") from exc
+    return task.snapshot()["exam"]
 
 
 @app.delete("/api/asr/tasks/{task_id}")

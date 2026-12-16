@@ -8,6 +8,21 @@ from app.tasks import Task
 
 
 class CacheTests(unittest.TestCase):
+    def test_manual_override_survives_cache_clear_and_can_be_removed(self):
+        from app.exam import corrected_exam, entries, parse_exam
+        with tempfile.TemporaryDirectory() as folder:
+            cache = Cache(Path(folder))
+            cache.correct("audio", "Q1", 0)
+            cache.clear()
+            reopened = Cache(Path(folder))
+            automatic = parse_exam([])
+            result = corrected_exam(automatic, reopened.corrections("audio"))
+            self.assertEqual(list(entries(result))[1]["ranges"], [{"start": 0, "end": 0}])
+            self.assertEqual(list(entries(automatic))[1]["ranges"], [])
+            self.assertEqual(reopened.corrections("other"), {})
+            reopened.correct("audio", "Q1", None)
+            self.assertEqual(reopened.corrections("audio"), {})
+
     def test_version_and_content_boundaries(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

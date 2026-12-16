@@ -1,4 +1,5 @@
 """parse_exam 从标准句子提取 CET-4 导航。结构只用来校验证据，不能提供时间。"""
+from copy import deepcopy
 from collections import defaultdict
 from dataclasses import dataclass
 import re
@@ -40,6 +41,24 @@ def location(label: str, cues: list[Cue]):
     return dict(label=label, source="auto", ranges=ranges,
                 status=("低可信" if reasons else "可靠") if ranges else "未定位",
                 evidence=" · ".join(reasons + [c.evidence for c in cues]))
+
+
+def entries(exam):
+    for section in exam["sections"]:
+        for material in section["materials"]:
+            yield material
+            yield from material["questions"]
+
+
+def corrected_exam(automatic, corrections):
+    # 只知道人工指定的起点，保留为点区间，不推断结束时间或改写自动证据。
+    result = deepcopy(automatic)
+    for entry in entries(result):
+        start = corrections.get(entry["label"])
+        if start is not None:
+            entry.update(source="manual", status="手动", evidence="手动指定的播放位置",
+                         ranges=[dict(start=start, end=start)])
+    return result
 
 
 def detect_exam(rows: list[Sentence]):

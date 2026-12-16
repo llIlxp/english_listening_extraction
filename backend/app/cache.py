@@ -20,6 +20,8 @@ class Cache:
     def connect(self):
         db = sqlite3.connect(self.path, timeout=1)
         db.executescript("""
+            CREATE TABLE IF NOT EXISTS corrections (digest TEXT, label TEXT, start REAL NOT NULL,
+                                                    PRIMARY KEY(digest, label));
             CREATE TABLE IF NOT EXISTS transcripts (id TEXT PRIMARY KEY, data TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS exams (id TEXT, version TEXT, data TEXT NOT NULL,
                                               PRIMARY KEY(id, version));
@@ -50,6 +52,18 @@ class Cache:
             # 强制重识别后，所有旧解析版本指向的句子都可能已经改变。
             db.execute("DELETE FROM exams WHERE id=?", (task.key,))
             db.execute("INSERT INTO exams VALUES (?, ?, ?)", (task.key, exam.VERSION, json.dumps(task.exam)))
+
+    def corrections(self, digest):
+        with closing(self.connect()) as db:
+            return dict(db.execute("SELECT label, start FROM corrections WHERE digest=?", (digest,)))
+
+    def correct(self, digest, label, start):
+        # 只依赖音频内容与四级入口，切换模型、清空自动缓存或更新解析器都不能丢失修正。
+        with closing(self.connect()) as db, db:
+            if start is None:
+                db.execute("DELETE FROM corrections WHERE digest=? AND label=?", (digest, label))
+            else:
+                db.execute("INSERT OR REPLACE INTO corrections VALUES (?, ?, ?)", (digest, label, start))
 
     def clear(self):
         with closing(self.connect()) as db:
